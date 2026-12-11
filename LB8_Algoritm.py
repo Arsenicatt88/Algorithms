@@ -1,6 +1,5 @@
 from types import SimpleNamespace as NS
 import matplotlib.pyplot as plt
-from matplotlib.patches import Circle
 
 R, B = 'R', 'B'
 
@@ -14,18 +13,15 @@ def new_node(key):
     return NS(key=key, color=R, left=NIL, right=NIL, parent=NIL)
 
 
-
 def rotate(root, x, left):
     if left:
-        down = 'left'      
-        up = 'right'       
+        down = 'left'
+        up = 'right'
     else:
         down = 'right'
         up = 'left'
 
     y = getattr(x, up)
-
-    # x.up = y.down
     inner = getattr(y, down)
     setattr(x, up, inner)
     if inner is not NIL:
@@ -42,20 +38,16 @@ def rotate(root, x, left):
 
     setattr(y, down, x)
     x.parent = y
-
     return root
-
 
 
 def insert(root, key):
     z = new_node(key)
-
-    # --- обычный BST-спуск ---
     y = NIL
     x = root
     while x is not NIL:
         if key == x.key:
-            return root            # дубликат — игнорируем
+            return root
         y = x
         if key < x.key:
             x = x.left
@@ -70,45 +62,28 @@ def insert(root, key):
     else:
         y.right = z
 
-    # --- балансировка ---
     while z.parent.color == R:
         g = z.parent.parent
-
-        if z.parent is g.left:
-            left = True
-        else:
-            left = False
-
-        if left:
-            u = g.right
-        else:
-            u = g.left
+        left = (z.parent is g.left)
+        u = g.right if left else g.left
 
         if u.color == R:
-            # случай 1: дядя красный — перекрашиваем и идём выше
             z.parent.color = B
             u.color = B
             g.color = R
             z = g
         else:
-            if left:
-                inner = z.parent.right
-            else:
-                inner = z.parent.left
-
+            inner = z.parent.right if left else z.parent.left
             if z is inner:
-                # случай 2: зигзаг → превращаем в линию
                 z = z.parent
                 root = rotate(root, z, left)
 
-            # случай 3: линия → перекраска + поворот дедушки
             z.parent.color = B
             g.color = R
             root = rotate(root, g, not left)
 
     root.color = B
     return root
-
 
 
 def transplant(root, u, v):
@@ -124,53 +99,29 @@ def transplant(root, u, v):
 
 def fix_delete(root, x):
     while x is not root and x.color == B:
-        if x is x.parent.left:
-            left = True
-        else:
-            left = False
+        left = (x is x.parent.left)
+        w = x.parent.right if left else x.parent.left
 
-        if left:
-            w = x.parent.right
-        else:
-            w = x.parent.left
-
-        # случай 1: брат красный
         if w.color == R:
             w.color = B
             x.parent.color = R
             root = rotate(root, x.parent, left)
-            if left:
-                w = x.parent.right
-            else:
-                w = x.parent.left
+            w = x.parent.right if left else x.parent.left
 
-        if left:
-            near = w.left
-            far = w.right
-        else:
-            near = w.right
-            far = w.left
+        near = w.left if left else w.right
+        far = w.right if left else w.left
 
         if near.color == B and far.color == B:
-            # случай 2: оба ребёнка брата чёрные — поднимаем «двойную черноту»
             w.color = R
             x = x.parent
         else:
             if far.color == B:
-                # случай 3: зигзаг — превращаем в линию
                 near.color = B
                 w.color = R
                 root = rotate(root, w, not left)
-                if left:
-                    w = x.parent.right
-                else:
-                    w = x.parent.left
-                if left:
-                    far = w.right
-                else:
-                    far = w.left
+                w = x.parent.right if left else x.parent.left
+                far = w.right if left else w.left
 
-            # случай 4: «двойная чернота» уходит вверх
             w.color = x.parent.color
             x.parent.color = B
             far.color = B
@@ -181,9 +132,7 @@ def fix_delete(root, x):
     return root
 
 
-
 def delete(root, key):
-    # --- поиск ---
     z = root
     while z is not NIL and z.key != key:
         if key < z.key:
@@ -197,14 +146,9 @@ def delete(root, key):
     y_color = z.color
 
     if z.left is NIL or z.right is NIL:
-        # у z не более одного ребёнка
-        if z.left is not NIL:
-            x = z.left
-        else:
-            x = z.right
+        x = z.left if z.left is not NIL else z.right
         root = transplant(root, z, x)
     else:
-        # у z два ребёнка — берём преемника
         y = z.right
         while y.left is not NIL:
             y = y.left
@@ -229,56 +173,53 @@ def delete(root, key):
     return root
 
 
-
-def draw(root):
-    global keys_to_insert, keys_to_delete
-    fig, ax = plt.subplots(figsize=(8, 5))
-    fig.canvas.manager.set_window_title("Окошечко")
+def draw(root, title="RB Tree"):
+    fig, ax = plt.subplots(figsize=(11, 6))
+    fig.canvas.manager.set_window_title(title)
     pos = {}
 
     def walk(n, lo, hi, depth):
         if n is NIL:
             return
         mid = (lo + hi) / 2
-        pos[n.key] = (n, mid, -depth)
+        pos[id(n)] = (n, mid, -depth)
         walk(n.left, lo, mid, depth + 1)
         walk(n.right, mid, hi, depth + 1)
 
     walk(root, 0, 1, 0)
 
     for n, x, y in pos.values():
-        # рёбра
         for child in (n.left, n.right):
             if child is not NIL:
-                cx = pos[child.key][1]
-                cy = pos[child.key][2]
-                ax.plot([x, cx], [y, cy], color='gray', lw=1)
+                cx = pos[id(child)][1]
+                cy = pos[id(child)][2]
+                ax.plot([x, cx], [y, cy], color='gray', lw=1.2)
 
-        # сам узел
-        if n.color == R:
-            face = 'red'
-        else:
-            face = 'black'
-        ax.add_patch(Circle((x, y), 0.025, color=face))
-        ax.text(x, y, n.key, color='white',
-                ha='center', va='center', fontsize=9, zorder=3)
+        face = 'red' if n.color == R else 'black'
+        ax.scatter(x, y, s=700, c=face, edgecolors='black', linewidths=1.2, zorder=2)
+        ax.text(x, y, str(n.key), color='white',
+                ha='center', va='center', fontsize=12, fontweight='bold', zorder=3)
 
-    ax.set_aspect('equal')
+    ax.set_xlim(-0.1, 1.1)
+    if pos:
+        ys = [y for _, _, y in pos.values()]
+        ax.set_ylim(min(ys) - 0.8, max(ys) + 0.8)
     ax.axis('off')
+    plt.tight_layout()
     plt.show()
-    
+
 
 if __name__ == '__main__':
     root = NIL
 
     print("=== Вставка ===")
-    keys_to_insert = [10, 20, 30, 15, 25, 5, 1, 35, 40, 50]
+    keys_to_insert = [10, 20, 30, 15, 25, 5, 1, 35, 40, 50, 60]
     for k in keys_to_insert:
         root = insert(root, k)
-        draw(root)
+        draw(root, f"insert {k}")
 
     print("=== Удаление ===")
     keys_to_delete = [30, 15, 10, 5]
     for k in keys_to_delete:
         root = delete(root, k)
-        draw(root)
+        draw(root, f"delete {k}")
